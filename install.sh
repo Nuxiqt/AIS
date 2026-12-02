@@ -178,6 +178,13 @@ if command -v mangohud &>/dev/null; then
     print_status "MangoHud verified: $(pacman -Q mangohud 2>/dev/null || echo 'version unknown')"
 fi
 
+# Install Inter font (desktop UI font, similar to macOS San Francisco)
+print_status "Installing Inter font..."
+sudo pacman -S --needed --noconfirm inter-font || print_warning "Inter font installation failed, continuing..."
+if pacman -Q inter-font &>/dev/null; then
+    print_status "Inter font verified: $(pacman -Q inter-font)"
+fi
+
 # Discord client selection
 echo ""
 echo "Choose Discord client:"
@@ -452,6 +459,7 @@ done
 echo "  - Lutris"
 echo "  - protontricks"
 echo "  - OBS Studio"
+echo "  - Inter font"
 for manager in "${proton_managers[@]}"; do
     echo "  - $manager"
 done

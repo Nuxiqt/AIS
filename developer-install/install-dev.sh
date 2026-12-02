@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # Developer Tools Installation Script
-# Installs VS Code, Go, Python and Rust development environments
+# Installs VS Code, Go, Python and Rust development environments, and Zsh with Powerlevel10k
 # Every system change is confirmed first; shell config is backed up before editing
 # Run with: bash install-dev.sh
 
@@ -9,6 +9,8 @@ set -euo pipefail
 
 BACKUP_DIR="$HOME/.local/share/ais-backups/dev-$(date +%Y%m%d-%H%M%S)"
 PATH_MARKER="# Developer tools PATH (AIS developer-install)"
+P10K_DIR="$HOME/powerlevel10k"
+LOGIN_SHELL="$(getent passwd "$(id -un)" | cut -d: -f7)"
 
 # Colors for output
 RED='\033[0;31m'
@@ -66,6 +68,16 @@ install_packages() {
     fi
 }
 
+# Back up a shell config once per run, so later edits don't overwrite the original copy
+backup_file() {
+    local file="$1"
+    [ -f "$file" ] || return 0
+    [ -e "$BACKUP_DIR/$(basename "$file")" ] && return 0
+    mkdir -p "$BACKUP_DIR"
+    cp -a "$file" "$BACKUP_DIR/"
+    print_status "Backed up $file to $BACKUP_DIR"
+}
+
 # Check if running as root
 if [ "$EUID" -eq 0 ]; then
     print_error "Please do not run this script as root"
@@ -81,14 +93,15 @@ echo "  1) VS Code"
 echo "  2) Go (go, gopls, delve)"
 echo "  3) Python (pip, pipx, uv)"
 echo "  4) Rust (rustup, stable toolchain, rust-analyzer)"
-echo "  5) All [default]"
-echo "  6) Skip"
-read -r -p "Enter your choice(s) [5]: " dev_choice
-dev_choice=${dev_choice:-5}
+echo "  5) Zsh (Powerlevel10k, JetBrains Mono Nerd Font)"
+echo "  6) All [default]"
+echo "  7) Skip"
+read -r -p "Enter your choice(s) [6]: " dev_choice
+dev_choice=${dev_choice:-6}
 dev_choice=${dev_choice//,/ }
 case " $dev_choice " in
-    *" 6 "*) dev_choice="" ;;
-    *" 5 "*) dev_choice="1 2 3 4" ;;
+    *" 7 "*) dev_choice="" ;;
+    *" 6 "*) dev_choice="1 2 3 4 5" ;;
 esac
 
 installed=()
@@ -199,12 +212,67 @@ install_rust() {
     path_dirs+=("\$HOME/.cargo/bin")
 }
 
+# Queue PATH entries from an earlier run's ~/.bashrc block, so configure_path adds them to ~/.zshrc
+carry_over_bash_path() {
+    local dir
+    while IFS= read -r dir; do
+        [[ " ${path_dirs[*]} " == *" $dir "* ]] || path_dirs+=("$dir")
+    done < <(grep -F -A 10 "$PATH_MARKER" "$HOME/.bashrc" 2>/dev/null |
+        sed -n 's/^\[\[ .* export PATH="\(.*\):\$PATH"$/\1/p')
+}
+
+install_zsh() {
+    echo ""
+    print_status "Zsh: shell, Powerlevel10k prompt, JetBrains Mono Nerd Font (prompt icons)"
+    install_packages "Zsh" zsh git ttf-jetbrains-mono-nerd || return 0
+    installed+=("Zsh")
+
+    if [ -f "$P10K_DIR/powerlevel10k.zsh-theme" ]; then
+        print_status "Powerlevel10k already installed in $P10K_DIR"
+    elif confirm "Download Powerlevel10k to $P10K_DIR?"; then
+        git clone --depth=1 https://github.com/romkatv/powerlevel10k.git "$P10K_DIR" ||
+            print_warning "Powerlevel10k download failed, continuing..."
+    else
+        print_warning "Skipping Powerlevel10k"
+    fi
+
+    if [ -f "$P10K_DIR/powerlevel10k.zsh-theme" ]; then
+        if grep -q 'powerlevel10k' "$HOME/.zshrc" 2>/dev/null; then
+            print_status "Powerlevel10k already enabled in ~/.zshrc"
+            installed+=("Powerlevel10k")
+        elif confirm "Enable Powerlevel10k in ~/.zshrc?"; then
+            backup_file "$HOME/.zshrc"
+            printf '\n%s\n' 'source "$HOME/powerlevel10k/powerlevel10k.zsh-theme"' >> "$HOME/.zshrc"
+            print_status "Powerlevel10k enabled in ~/.zshrc"
+            installed+=("Powerlevel10k")
+        fi
+    fi
+
+    if [ "$(basename "$LOGIN_SHELL")" = "zsh" ]; then
+        print_status "Zsh is already the default shell"
+    elif confirm "Make zsh your default shell (instead of $LOGIN_SHELL)?"; then
+        if chsh -s /usr/bin/zsh; then
+            LOGIN_SHELL="/usr/bin/zsh"
+            print_status "Default shell changed; log out and back in to apply"
+            print_warning "zsh doesn't read ~/.bashrc; copy any aliases and other settings you need to ~/.zshrc"
+        else
+            print_warning "Changing the default shell failed, continuing..."
+        fi
+    fi
+
+    if [ "$(basename "$LOGIN_SHELL")" = "zsh" ]; then
+        carry_over_bash_path
+    fi
+
+    print_status "Set your terminal font to 'JetBrainsMono Nerd Font'; run 'p10k configure' in zsh to change the prompt"
+}
+
 # Add tool bin directories (go install, pipx/uv tools, cargo install) to PATH
 configure_path() {
     [ ${#path_dirs[@]} -eq 0 ] && return
 
     local rc_file
-    case "$(basename "${SHELL:-bash}")" in
+    case "$(basename "${LOGIN_SHELL:-bash}")" in
         zsh) rc_file="$HOME/.zshrc" ;;
         *) rc_file="$HOME/.bashrc" ;;
     esac
@@ -224,11 +292,7 @@ configure_path() {
         return
     fi
 
-    if [ -f "$rc_file" ]; then
-        mkdir -p "$BACKUP_DIR"
-        cp -a "$rc_file" "$BACKUP_DIR/"
-        print_status "Backed up $rc_file to $BACKUP_DIR"
-    fi
+    backup_file "$rc_file"
 
     {
         echo ""
@@ -246,6 +310,7 @@ for choice in $dev_choice; do
         2) install_go ;;
         3) install_python ;;
         4) install_rust ;;
+        5) install_zsh ;;
         *) print_warning "Invalid choice '$choice', ignoring" ;;
     esac
 done
