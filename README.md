@@ -195,6 +195,17 @@ Pick any combination (default: all). Every install is confirmed first:
 Optionally adds `~/go/bin`, `~/.local/bin` and `~/.cargo/bin` to PATH in your shell config
 (`~/.zshrc` or `~/.bashrc`), backing it up to `~/.local/share/ais-backups/` first.
 
+#### Powerlevel10k icons in the VS Code terminal
+
+If prompt icons show up as empty boxes, set VS Code's terminal to the Nerd Font installed by the Zsh option.
+Press `Ctrl+Shift+P`, choose *Preferences: Open User Settings (JSON)* and add:
+
+```json
+"terminal.integrated.fontFamily": "'JetBrainsMono Nerd Font'"
+```
+
+Then close all VS Code windows and reopen it. If some icons are still wrong, run `p10k configure` in the VS Code terminal.
+
 ### GPU Control (LACT, AMD overclocking)
 
 ```bash
