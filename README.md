@@ -8,7 +8,7 @@ A collection of scripts to automate package installation on fresh Arch Linux ins
 - **install-flatpak.sh** - Flatpak and Discover store manager setup
 - **sunshine/install-sunshine.sh** - Sunshine game streaming host (AUR) with GPU encoder deps; `--disable` to stop its services
 - **gaming-mouse/install-gaming-mouse.sh** - Gaming mouse configuration: Piper (libratbag), plus rivalcfg for SteelSeries and Solaar for Logitech when detected
-- **developer-install/install-dev.sh** - Developer tools: VS Code, Go, Python, Rust, Zsh
+- **developer-install/install-dev.sh** - Developer tools: VS Code, Go, Python, Rust, Zsh, Git
 - **gpu-control/install-gpu-control.sh** - LACT GPU control (fan curves, power, clocks), AMD tools and overclocking unlock
 - **kde-settings/apply-kde-settings.sh** - Restore my personal KDE setup: custom keybinds, keyboard layouts, Arch logo on the application launcher, disabled volume audio feedback, and Konsole/Yakuake and VS Code shortcuts
 
@@ -124,7 +124,7 @@ git clone https://github.com/Nuxiqt/AIS.git
 cd AIS
 bash install.sh                                  # gaming setup (also installs yay and the 32-bit GPU drivers Steam needs)
 bash install-flatpak.sh                          # optional: Flatpak + Discover
-bash developer-install/install-dev.sh            # optional: VS Code, Go, Python, Rust, Zsh
+bash developer-install/install-dev.sh            # optional: VS Code, Go, Python, Rust, Zsh, Git
 bash kde-settings/apply-kde-settings.sh apply    # optional: my KDE, Konsole and VS Code shortcuts (run after install-dev.sh)
 ```
 
@@ -178,7 +178,7 @@ After changing shortcuts or layouts, refresh the saved settings from your curren
 bash kde-settings/apply-kde-settings.sh export
 ```
 
-### Developer Tools (VS Code, Go, Python, Rust, Zsh)
+### Developer Tools (VS Code, Go, Python, Rust, Zsh, Git)
 
 ```bash
 bash developer-install/install-dev.sh
@@ -191,6 +191,7 @@ Pick any combination (default: all). Every install is confirmed first:
 - **Python** - `python-pip` (for virtualenvs), `python-pipx`, `uv`
 - **Rust** - `rustup` with the stable toolchain and `rust-analyzer` (offers to replace the `rust` package, which conflicts)
 - **Zsh** - Powerlevel10k prompt and JetBrains Mono Nerd Font, optionally set as the default shell
+- **Git** - `man-db` and `man-pages` (needed by `git help`), commit message editor, automatic upstream on push (`push.autoSetupRemote`)
 
 Optionally adds `~/go/bin`, `~/.local/bin` and `~/.cargo/bin` to PATH in your shell config
 (`~/.zshrc` or `~/.bashrc`), backing it up to `~/.local/share/ais-backups/` first.

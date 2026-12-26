@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 
 # Developer Tools Installation Script
-# Installs VS Code, Go, Python and Rust development environments, and Zsh with Powerlevel10k
-# Every system change is confirmed first; shell config is backed up before editing
+# Installs VS Code, Go, Python and Rust development environments, Zsh with Powerlevel10k, and Git defaults
+# Every system change is confirmed first; shell and git config is backed up before editing
 # Run with: bash install-dev.sh
 
 set -euo pipefail
@@ -68,7 +68,7 @@ install_packages() {
     fi
 }
 
-# Back up a shell config once per run, so later edits don't overwrite the original copy
+# Back up a config file once per run, so later edits don't overwrite the original copy
 backup_file() {
     local file="$1"
     [ -f "$file" ] || return 0
@@ -94,14 +94,15 @@ echo "  2) Go (go, gopls, delve)"
 echo "  3) Python (pip, pipx, uv)"
 echo "  4) Rust (rustup, stable toolchain, rust-analyzer)"
 echo "  5) Zsh (Powerlevel10k, JetBrains Mono Nerd Font)"
-echo "  6) All [default]"
-echo "  7) Skip"
-read -r -p "Enter your choice(s) [6]: " dev_choice
-dev_choice=${dev_choice:-6}
+echo "  6) Git (man pages, editor, automatic upstream on push)"
+echo "  7) All [default]"
+echo "  8) Skip"
+read -r -p "Enter your choice(s) [7]: " dev_choice
+dev_choice=${dev_choice:-7}
 dev_choice=${dev_choice//,/ }
 case " $dev_choice " in
-    *" 7 "*) dev_choice="" ;;
-    *" 6 "*) dev_choice="1 2 3 4 5" ;;
+    *" 8 "*) dev_choice="" ;;
+    *" 7 "*) dev_choice="1 2 3 4 5 6" ;;
 esac
 
 installed=()
@@ -267,6 +268,64 @@ install_zsh() {
     print_status "Set your terminal font to 'JetBrainsMono Nerd Font'; run 'p10k configure' in zsh to change the prompt"
 }
 
+# Choose an editor for git commit messages, unless one is already set
+configure_git_editor() {
+    local current_editor
+    current_editor="$(git config --global --get core.editor || true)"
+    if [ -n "$current_editor" ]; then
+        print_status "Git editor already set: $current_editor"
+        return 0
+    fi
+
+    echo ""
+    echo "Choose the editor git opens for commit messages (git defaults to 'vi', which may not be installed):"
+    echo "  1) Vim [default]"
+    echo "  2) Nano"
+    echo "  3) VS Code"
+    echo "  4) Skip"
+    local choice editor
+    read -r -p "Enter your choice (1-4) [1]: " choice
+    case "${choice:-1}" in
+        1) install_packages "Vim" vim || return 0; editor="vim" ;;
+        2) install_packages "Nano" nano || return 0; editor="nano" ;;
+        3)
+            # VSCodium ships 'codium' instead of 'code'
+            if command -v code &>/dev/null; then
+                editor="code --wait"
+            elif command -v codium &>/dev/null; then
+                editor="codium --wait"
+            else
+                print_warning "VS Code is not installed, skipping git editor"
+                return 0
+            fi
+            ;;
+        *) print_warning "Skipping git editor"; return 0 ;;
+    esac
+
+    backup_file "$HOME/.gitconfig"
+    git config --global core.editor "$editor"
+    print_status "Git editor set to '$editor'"
+}
+
+# Install git and man pages, then set the git editor and automatic upstream on push
+install_git() {
+    echo ""
+    print_status "Git: git, man pages (needed by 'git help'), editor and push defaults"
+    install_packages "Git" git man-db man-pages || return 0
+    installed+=("Git")
+
+    configure_git_editor
+
+    # Let a plain 'git push' set the upstream for new branches
+    if git config --global --get push.autoSetupRemote &>/dev/null; then
+        print_status "push.autoSetupRemote already set: $(git config --global --get push.autoSetupRemote)"
+    elif confirm "Set the upstream automatically when pushing new branches (push.autoSetupRemote)?"; then
+        backup_file "$HOME/.gitconfig"
+        git config --global push.autoSetupRemote true
+        print_status "push.autoSetupRemote enabled"
+    fi
+}
+
 # Add tool bin directories (go install, pipx/uv tools, cargo install) to PATH
 configure_path() {
     [ ${#path_dirs[@]} -eq 0 ] && return
@@ -311,6 +370,7 @@ for choice in $dev_choice; do
         3) install_python ;;
         4) install_rust ;;
         5) install_zsh ;;
+        6) install_git ;;
         *) print_warning "Invalid choice '$choice', ignoring" ;;
     esac
 done
@@ -334,6 +394,6 @@ if [ ${#path_dirs[@]} -gt 0 ]; then
     echo ""
 fi
 if [ -d "$BACKUP_DIR" ]; then
-    echo "Backup of previous shell config: $BACKUP_DIR"
+    echo "Backup of previous config: $BACKUP_DIR"
     echo ""
 fi
