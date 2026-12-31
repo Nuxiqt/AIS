@@ -36,7 +36,7 @@ This repository contains an installation script that automatically sets up your 
 ### Additional Software
 - **OBS Studio** - Streaming and recording software (hardware H.264/HEVC/AV1 encoding via VA-API or NVENC)
 - **Waterfox**, **Brave** and/or **Firefox** - web browsers of your choice (or skip)
-- **Inter** - desktop UI font, similar to macOS San Francisco (set to use Inter Variable, which avoids garbled italics in Waterfox)
+- **Inter** - desktop UI font, similar to macOS San Francisco (switched to Inter Variable if Waterfox is installed, which avoids garbled italics)
 - **Noto CJK** - Chinese, Japanese and Korean characters in browsers and apps
 - **yay** - AUR helper for easy package management
 

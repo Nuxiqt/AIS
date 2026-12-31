@@ -185,33 +185,6 @@ if pacman -Q inter-font &>/dev/null; then
     print_status "Inter font verified: $(pacman -Q inter-font)"
 fi
 
-# Use Inter Variable in place of the Inter.ttc collection (Waterfox garbles italic Inter text from the collection)
-print_status "Configuring Inter font..."
-inter_font_config="$HOME/.config/fontconfig/conf.d/50-inter-variable.conf"
-if [ -f /usr/share/fonts/inter/InterVariable.ttf ] && [ -f /usr/share/fonts/inter/InterVariable-Italic.ttf ]; then
-    mkdir -p "$(dirname "$inter_font_config")"
-    cat > "$inter_font_config" << 'EOF' || print_warning "Inter font configuration failed, continuing..."
-<?xml version="1.0"?>
-<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
-<fontconfig>
-  <!-- Hide the collection file, browsers mix up its regular and italic glyphs -->
-  <selectfont>
-    <rejectfont>
-      <glob>/usr/share/fonts/inter/Inter.ttc</glob>
-    </rejectfont>
-  </selectfont>
-
-  <!-- Apps asking for "Inter" get "Inter Variable" -->
-  <match target="pattern">
-    <test name="family" qual="any"><string>Inter</string></test>
-    <edit name="family" mode="assign" binding="same"><string>Inter Variable</string></edit>
-  </match>
-</fontconfig>
-EOF
-else
-    print_warning "Inter Variable font files not found, skipping Inter font configuration"
-fi
-
 # Install Noto CJK fonts (noto-fonts has no Chinese/Japanese/Korean glyphs, so browsers show boxes without it)
 print_status "Installing Noto CJK fonts..."
 sudo pacman -S --needed --noconfirm noto-fonts-cjk || print_warning "Noto CJK fonts installation failed, continuing..."
@@ -268,11 +241,42 @@ case $discord_choice in
 esac
 
 # Browser selection
+
+# Use Inter Variable in place of the Inter.ttc collection (Waterfox garbles italic Inter text from the collection)
+configure_inter_font() {
+    print_status "Configuring Inter font..."
+    local inter_font_config="$HOME/.config/fontconfig/conf.d/50-inter-variable.conf"
+    if [ -f /usr/share/fonts/inter/InterVariable.ttf ] && [ -f /usr/share/fonts/inter/InterVariable-Italic.ttf ]; then
+        mkdir -p "$(dirname "$inter_font_config")"
+        cat > "$inter_font_config" << 'EOF' || print_warning "Inter font configuration failed, continuing..."
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<fontconfig>
+  <!-- Hide the collection file, Waterfox mixes up its regular and italic glyphs -->
+  <selectfont>
+    <rejectfont>
+      <glob>/usr/share/fonts/inter/Inter.ttc</glob>
+    </rejectfont>
+  </selectfont>
+
+  <!-- Apps asking for "Inter" get "Inter Variable" -->
+  <match target="pattern">
+    <test name="family" qual="any"><string>Inter</string></test>
+    <edit name="family" mode="assign" binding="same"><string>Inter Variable</string></edit>
+  </match>
+</fontconfig>
+EOF
+    else
+        print_warning "Inter Variable font files not found, skipping Inter font configuration"
+    fi
+}
+
 install_waterfox() {
     print_status "Installing Waterfox..."
     yay -S --needed --noconfirm waterfox-bin || print_warning "Waterfox installation failed, continuing..."
     if command -v waterfox &>/dev/null; then
         print_status "Waterfox verified: $(pacman -Q waterfox-bin 2>/dev/null || echo 'installed')"
+        configure_inter_font
     fi
 }
 
